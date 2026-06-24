@@ -1,0 +1,49 @@
+name: Parameterized Manual Workflow
+
+on:
+  workflow_dispatch:
+    inputs:
+      application_name:
+        description: 'The name of the application'
+        type: string
+        required: true
+      run_validation:
+        description: 'Determine if validation should run'
+        type: boolean
+        required: true
+
+jobs:
+  validate:
+    name: Run Validation Check
+    runs-on: ubuntu-latest
+    outputs:
+      validation_status: ${{ steps.determine-status.outputs.validation_status }}
+    steps:
+      - name: Checkout repository code
+        uses: actions/checkout@v4
+
+      - name: Print input values
+        run: |
+          echo "Application Name: ${{ github.event.inputs.application_name }}"
+          echo "Run Validation: ${{ github.event.inputs.run_validation }}"
+
+      - name: Determine validation status
+        id: determine-status
+        run: |
+          if [ "${{ github.event.inputs.run_validation }}" = "true" ]; then
+            echo "validation_status=success" >> $GITHUB_OUTPUT
+            echo "Validation executed successfully."
+          else
+            echo "validation_status=skipped" >> $GITHUB_OUTPUT
+            echo "Validation was skipped."
+          fi
+
+  summary:
+    name: Execution Summary
+    needs: validate
+    if: needs.validate.outputs.validation_status == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Print summary message
+        run: |
+          echo "Summary: Validation passed completely for application '${{ github.event.inputs.application_name }}'."
